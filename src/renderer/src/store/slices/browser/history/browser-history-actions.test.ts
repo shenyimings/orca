@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/index'
+import { MAX_BROWSER_HISTORY_ENTRIES } from '../../../../../../shared/workspace-session/workspace-session-browser-history'
 
 const INITIAL_HISTORY = useAppStore.getState().browserUrlHistory
 const URL = 'https://example.com/inbox'
@@ -56,6 +57,38 @@ describe('addBrowserHistoryEntry', () => {
     addBrowserHistoryEntry(URL, 'Inbox (4)')
     expect(useAppStore.getState().browserUrlHistory).toEqual([
       expect.objectContaining({ title: 'Inbox (4)', visitCount: 1 })
+    ])
+  })
+
+  it('keeps cleared rows cleared until Undo restores them', () => {
+    const { addBrowserHistoryEntry, clearBrowserHistory, restoreBrowserHistory } =
+      useAppStore.getState()
+    addBrowserHistoryEntry(URL, 'Inbox')
+    const removed = clearBrowserHistory()
+    addBrowserHistoryEntry(URL, 'Inbox (3)', undefined, { bump: false })
+    expect(useAppStore.getState().browserUrlHistory).toEqual([])
+    restoreBrowserHistory(removed)
+    addBrowserHistoryEntry(URL, 'Inbox (4)', undefined, { bump: false })
+    expect(useAppStore.getState().browserUrlHistory).toEqual([
+      expect.objectContaining({ title: 'Inbox (4)', visitCount: 1 })
+    ])
+  })
+
+  it('forgets the oldest removed row once removals pass the history cap', () => {
+    const { addBrowserHistoryEntry, removeBrowserHistoryEntry } = useAppStore.getState()
+    addBrowserHistoryEntry(URL, 'Inbox')
+    removeBrowserHistoryEntry(URL)
+    const lastUrl = `https://example.com/page-${MAX_BROWSER_HISTORY_ENTRIES - 1}`
+    for (let index = 0; index < MAX_BROWSER_HISTORY_ENTRIES; index++) {
+      const pageUrl = `https://example.com/page-${index}`
+      addBrowserHistoryEntry(pageUrl, 'Page')
+      removeBrowserHistoryEntry(pageUrl)
+    }
+    addBrowserHistoryEntry(lastUrl, 'Page (2)', undefined, { bump: false })
+    expect(useAppStore.getState().browserUrlHistory).toEqual([])
+    addBrowserHistoryEntry(URL, 'Inbox (3)', undefined, { bump: false })
+    expect(useAppStore.getState().browserUrlHistory).toEqual([
+      expect.objectContaining({ normalizedUrl: URL, title: 'Inbox (3)' })
     ])
   })
 })

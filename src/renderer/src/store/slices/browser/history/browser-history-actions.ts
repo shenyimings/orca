@@ -39,7 +39,16 @@ export function createBrowserHistoryActions(
   | 'setBrowserHistoryPageId'
 > {
   // Rows removed this session; a title or icon report for an open page must not re-create them.
+  // Capped like history itself so repeated removals cannot grow it for the whole session.
   const removedUrls = new Set<string>()
+  const markRemoved = (normalizedUrl: string): void => {
+    removedUrls.delete(normalizedUrl)
+    removedUrls.add(normalizedUrl)
+    const [oldest] = removedUrls
+    if (oldest !== undefined && removedUrls.size > MAX_BROWSER_HISTORY_ENTRIES) {
+      removedUrls.delete(oldest)
+    }
+  }
   return {
     recordWorkspaceDocVisit: (docLocation, title, options) => {
       const bump = options?.bump ?? true
@@ -228,7 +237,7 @@ export function createBrowserHistoryActions(
       const removed =
         get().browserUrlHistory.find((entry) => entry.normalizedUrl === normalizedUrl) ?? null
       if (removed) {
-        removedUrls.add(removed.normalizedUrl)
+        markRemoved(removed.normalizedUrl)
         set((s) => ({
           browserUrlHistory: s.browserUrlHistory.filter((entry) => entry !== removed)
         }))
@@ -276,7 +285,7 @@ export function createBrowserHistoryActions(
         workspaceDocHistory: workspaceDocHistory.filter((entry) => entry.lastVisitedAt >= since)
       }
       for (const entry of removed.browserUrlHistory) {
-        removedUrls.add(entry.normalizedUrl)
+        markRemoved(entry.normalizedUrl)
       }
       set({
         browserUrlHistory: browserUrlHistory.filter((entry) => entry.lastVisitedAt < since),
