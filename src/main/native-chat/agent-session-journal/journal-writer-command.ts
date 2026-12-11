@@ -126,6 +126,7 @@ export type JournalWriterInputOperation =
     }
   | { kind: 'queue-update'; input: QueuedMessageUpdate }
   | { kind: 'queue-hold'; messageIds: readonly string[]; reason: QueuedMessageHoldReason }
+  | { kind: 'queue-return'; messageIds: readonly string[]; reason: string }
   | { kind: 'queue-withdraw'; messageIds: readonly string[] }
   | { kind: 'queue-move'; input: { messageId: string } & AgentSessionQueuedMessageMoveAnchor }
   /** keepQueued releases a hold only: a card picked for another agent never joins the running turn. */

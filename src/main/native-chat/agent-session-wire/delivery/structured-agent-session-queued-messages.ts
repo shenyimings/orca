@@ -15,6 +15,10 @@ import { restoreJournalSqlFailure } from '../../agent-session-journal/journal-sq
 import { AgentSessionJournalError } from '../../agent-session-journal/writing/journal-write-guards'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { QUEUED_MESSAGE_PAUSED_SEND_FAILED } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
+import {
+  isQueuedMessageReturnRefusal,
+  QUEUED_MESSAGE_RETURNED_TURN_ENDED
+} from '../../../../shared/agent-session/requests/queued-message-return-refusal'
 import { admitQueuedMessage } from './structured-agent-session-queued-mail'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 export { maybeQueueStructuredAgentSessionSend } from './structured-agent-session-send-admission'
@@ -145,11 +149,16 @@ export class StructuredAgentSessionQueuedMessageDrain {
       }
     )
     if (result.kind === 'needs-admission') {
-      // A card the guard refuses is held as a failed send.
-      await journal.queuedMessages.hold({
-        messageIds: [result.messageId],
-        reason: QUEUED_MESSAGE_PAUSED_SEND_FAILED
-      })
+      // A card whose turn ended for good returns to its owner; any other refusal is held as a failed send.
+      await (isQueuedMessageReturnRefusal(refused?.error)
+        ? journal.queuedMessages.returnToOwner(
+            [result.messageId],
+            QUEUED_MESSAGE_RETURNED_TURN_ENDED
+          )
+        : journal.queuedMessages.hold({
+            messageIds: [result.messageId],
+            reason: QUEUED_MESSAGE_PAUSED_SEND_FAILED
+          }))
       throw refused?.error ?? new Error('queued message was not admitted')
     }
     if (result.kind === 'claimed') {

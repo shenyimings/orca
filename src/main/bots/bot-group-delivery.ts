@@ -1,4 +1,5 @@
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
+import { returnRefusalOf } from '../../shared/agent-session/requests/queued-message-return-refusal'
 import type { z } from 'zod'
 import {
   isBotGroupMemberSession,
@@ -171,10 +172,9 @@ export function assertGroupQueuedMessageAllowed(
   } catch (error) {
     recordTurnError(groups, message.id, operationId, error)
     groups.changed(message.groupId)
-    throw error
+    throw returnRefusalOf(error)
   }
 }
-
 function assertTurnActive(
   groups: BotGroupRuntime,
   message: BotGroupMessage,

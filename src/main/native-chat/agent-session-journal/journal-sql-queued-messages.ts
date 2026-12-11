@@ -65,6 +65,7 @@ export type JournalSqlQueueWrite =
     }
   | { kind: 'queue-update'; input: QueuedMessageUpdate }
   | { kind: 'queue-hold'; messageIds: readonly string[]; reason: QueuedMessageHoldReason }
+  | { kind: 'queue-return'; messageIds: readonly string[]; reason: string }
   | { kind: 'queue-withdraw'; messageIds: readonly string[]; systemMail?: true }
   | { kind: 'queue-move'; input: { messageId: string } & AgentSessionQueuedMessageMoveAnchor }
   /** Sends the card into the running turn once the agent can take it. */
@@ -243,6 +244,10 @@ export class SqlJournalQueuedMessages {
     reason: QueuedMessageHoldReason
   }): Promise<void> {
     await this.port.write({ kind: 'queue-hold', ...input })
+  }
+
+  async returnToOwner(messageIds: readonly string[], reason: string): Promise<void> {
+    await this.port.write({ kind: 'queue-return', messageIds, reason })
   }
 
   async withdraw(
